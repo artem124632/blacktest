@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: blackdev
+    env: docker
+    plan: free
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: BLACKDEV_DB
+        value: /data/blackdev.db
+      - key: BLACKDEV_UPLOADS
+        value: /data/uploads
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true

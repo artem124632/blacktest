@@ -1,0 +1,302 @@
+<!-- =====================================================================
+     BlackDev Top-Up Widget v1
+     Куда вставлять: перед </body> в templates/index.html
+     Требует: уже работающий /auth/me (сессия) и API из app.py
+     ===================================================================== -->
+<style>
+  /* ---------- Top-up modal ---------- */
+  #bd-topup{position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.75);backdrop-filter:blur(8px);font-family:'Inter',sans-serif}
+  #bd-topup.on{display:flex}
+  #bd-topup .bd-box{
+    background:linear-gradient(180deg,#161616,#0E0E0E);
+    border:1px solid rgba(255,107,0,.25);border-radius:20px;
+    padding:28px 26px;width:440px;max-width:94vw;color:#F5F5F5;
+    box-shadow:0 30px 80px rgba(0,0,0,.7);
+    position:relative;animation:bdPop .3s cubic-bezier(.2,.9,.3,1.2);
+  }
+  #bd-topup h3{font-size:20px;font-weight:700;margin-bottom:6px}
+  #bd-topup .bd-sub{color:#AAA;font-size:13px;margin-bottom:18px}
+  #bd-topup .bd-close{position:absolute;top:14px;right:14px;background:transparent;border:none;
+    color:#AAA;font-size:22px;cursor:pointer;line-height:1}
+  #bd-topup .bd-close:hover{color:#FF6B00}
+  #bd-topup label{display:block;font-size:12px;color:#AAA;margin:10px 0 6px}
+  #bd-topup input,#bd-topup textarea{
+    width:100%;background:#0A0A0A;border:1px solid rgba(255,255,255,.08);
+    border-radius:10px;padding:11px 13px;color:#F5F5F5;font-family:inherit;font-size:14px;outline:none;
+  }
+  #bd-topup input:focus,#bd-topup textarea:focus{border-color:#FF6B00}
+  #bd-topup textarea{resize:vertical;min-height:60px}
+  #bd-topup .bd-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  #bd-topup .bd-m{
+    background:#181818;border:1px solid rgba(255,255,255,.06);border-radius:12px;
+    padding:14px 8px;text-align:center;cursor:pointer;color:#F5F5F5;
+    font-size:13px;font-weight:600;transition:all .2s;font-family:inherit;
+  }
+  #bd-topup .bd-m:hover{border-color:#FF6B00;background:#222}
+  #bd-topup .bd-m.act{border-color:#FF6B00;background:rgba(255,107,0,.12);box-shadow:0 0 0 1px #FF6B00 inset}
+  #bd-topup .bd-m svg{width:24px;height:24px;display:block;margin:0 auto 6px}
+  #bd-topup .bd-go{
+    width:100%;margin-top:18px;padding:13px;border:none;border-radius:12px;cursor:pointer;
+    background:linear-gradient(135deg,#FF6B00,#FF8C33);color:#fff;font-weight:700;font-size:14px;
+    font-family:inherit;box-shadow:0 8px 24px rgba(255,107,0,.35);transition:transform .15s;
+  }
+  #bd-topup .bd-go:hover{transform:translateY(-1px)}
+  #bd-topup .bd-go:disabled{opacity:.6;cursor:not-allowed;transform:none}
+  #bd-topup .bd-err{color:#ff5252;font-size:12px;margin-top:10px;min-height:14px}
+  #bd-topup .bd-hint{color:#AAA;font-size:12px;margin-top:10px;line-height:1.5}
+
+  /* ---------- My requests block (для встраивания в профиль) ---------- */
+  .bd-req-list{display:flex;flex-direction:column;gap:8px}
+  .bd-req{display:flex;justify-content:space-between;align-items:center;
+    background:#141414;border:1px solid rgba(255,255,255,.05);border-radius:10px;padding:10px 14px}
+  .bd-req .l{font-size:13px}
+  .bd-req .l b{color:#FF8C33}
+  .bd-req .s{font-size:11px;padding:4px 10px;border-radius:999px;font-weight:600;text-transform:uppercase}
+  .bd-req .s.pending{background:rgba(255,193,7,.15);color:#FFC107}
+  .bd-req .s.approved{background:rgba(76,175,80,.15);color:#4CAF50}
+  .bd-req .s.rejected{background:rgba(244,67,54,.15);color:#F44336}
+
+  /* ---------- Admin requests block ---------- */
+  .bd-adm-req{background:#141414;border:1px solid rgba(255,255,255,.06);border-radius:12px;
+    padding:14px;margin-bottom:10px}
+  .bd-adm-req .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .bd-adm-req .hdr b{color:#FF8C33;font-size:15px}
+  .bd-adm-req .meta{color:#AAA;font-size:12px;margin-bottom:8px;line-height:1.5}
+  .bd-adm-req .acts{display:flex;gap:8px;margin-top:8px}
+  .bd-adm-req button{flex:1;padding:9px;border:none;border-radius:8px;cursor:pointer;
+    font-weight:600;font-size:13px;font-family:inherit;transition:opacity .15s}
+  .bd-adm-req .ok{background:#4CAF50;color:#fff}
+  .bd-adm-req .no{background:#F44336;color:#fff}
+  .bd-adm-req button:hover{opacity:.85}
+  .bd-adm-req input{width:100%;background:#0A0A0A;border:1px solid rgba(255,255,255,.08);
+    border-radius:8px;padding:8px 11px;color:#F5F5F5;font-size:12px;font-family:inherit;margin-top:6px;outline:none}
+</style>
+
+<!-- ===== Модалка пополнения ===== -->
+<div id="bd-topup">
+  <div class="bd-box">
+    <button class="bd-close" onclick="bdTopupClose()">✕</button>
+    <h3>Пополнение баланса</h3>
+    <div class="bd-sub">Выбери удобный способ — деньги придут на твой аккаунт</div>
+
+    <div class="bd-methods">
+      <div class="bd-m act" data-m="cryptobot" onclick="bdSelM(this)">
+        <svg viewBox="0 0 24 24" fill="#FF8C33"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.2l7.5 3.8L12 11.8 4.5 8 12 4.2zM4 9.3l7 3.5v7.7l-7-3.5V9.3zm9 11.2v-7.7l7-3.5v7.7l-7 3.5z"/></svg>
+        CryptoBot
+      </div>
+      <div class="bd-m" data-m="funpay" onclick="bdSelM(this)">
+        <svg viewBox="0 0 24 24" fill="#FF8C33"><path d="M3 6h18v3H3V6zm0 5h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7zm3 3v2h5v-2H6z"/></svg>
+        FunPay
+      </div>
+      <div class="bd-m" data-m="discord" onclick="bdSelM(this)">
+        <svg viewBox="0 0 24 24" fill="#FF8C33"><path d="M20 4.4A19 19 0 0 0 15.4 3l-.2.4a17.4 17.4 0 0 0-6.4 0L8.6 3A19 19 0 0 0 4 4.4 20 20 0 0 0 .5 17.6a19 19 0 0 0 5.8 2.9l1.2-1.6a12.4 12.4 0 0 1-2-.96l.5-.36a13.6 13.6 0 0 0 12 0l.5.36a12 12 0 0 1-2 .97l1.2 1.6a19 19 0 0 0 5.8-3A20 20 0 0 0 20 4.4zM8.3 14.7a2.2 2.2 0 0 1-2-2.4 2.2 2.2 0 0 1 2-2.4 2.2 2.2 0 0 1 2 2.4c0 1.3-.9 2.4-2 2.4zm7.4 0a2.2 2.2 0 0 1-2-2.4 2.2 2.2 0 0 1 2-2.4 2.2 2.2 0 0 1 2 2.4c0 1.3-.9 2.4-2 2.4z"/></svg>
+        Discord
+      </div>
+    </div>
+
+    <label>Сумма, ₽</label>
+    <input id="bd-amount" type="number" min="1" step="1" value="100" inputmode="numeric">
+
+    <div id="bd-extra" style="display:none">
+      <label id="bd-contact-lbl">Твой контакт (ник на FunPay / Discord)</label>
+      <input id="bd-contact" type="text" maxlength="120" placeholder="например: @username">
+      <label>Комментарий (необязательно)</label>
+      <textarea id="bd-note" maxlength="500" placeholder="ID платежа, скрин, что угодно"></textarea>
+    </div>
+
+    <button class="bd-go" id="bd-go" onclick="bdTopupGo()">Пополнить</button>
+    <div class="bd-err" id="bd-err"></div>
+    <div class="bd-hint" id="bd-hint"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  let curM = 'cryptobot';
+  let payinfo = null;
+
+  // Кэш инфы
+  fetch('/api/payinfo').then(r=>r.json()).then(d=>{payinfo=d;}).catch(()=>{});
+
+  window.bdTopupOpen = async function(){
+    // проверка авторизации
+    try{
+      const me = await (await fetch('/auth/me')).json();
+      if(!me.authenticated){
+        if(window.bdAuthOpen) window.bdAuthOpen();
+        else alert('Сначала войди в аккаунт');
+        return;
+      }
+    }catch(e){}
+    document.getElementById('bd-topup').classList.add('on');
+    document.getElementById('bd-err').textContent='';
+    document.getElementById('bd-amount').focus();
+    bdUpdHint();
+  };
+  window.bdTopupClose = function(){
+    document.getElementById('bd-topup').classList.remove('on');
+  };
+  document.getElementById('bd-topup').addEventListener('click', e=>{
+    if(e.target.id==='bd-topup') bdTopupClose();
+  });
+
+  window.bdSelM = function(el){
+    document.querySelectorAll('#bd-topup .bd-m').forEach(x=>x.classList.remove('act'));
+    el.classList.add('act');
+    curM = el.dataset.m;
+    document.getElementById('bd-extra').style.display = (curM==='cryptobot') ? 'none' : 'block';
+    document.getElementById('bd-contact-lbl').textContent =
+      curM==='funpay' ? 'Твой ник на FunPay' : 'Твой Discord-тег (например, user#0)';
+    bdUpdHint();
+  };
+
+  function bdUpdHint(){
+    const h = document.getElementById('bd-hint');
+    if(curM==='cryptobot') h.innerHTML = 'Откроется страница оплаты CryptoBot — баланс зачислится автоматически после оплаты.';
+    else if(curM==='funpay') h.innerHTML = 'Создадим заявку и перекинем тебя на FunPay. После оплаты — пришли скрин в Discord, админ подтвердит и зачислит баланс.';
+    else if(curM==='discord') h.innerHTML = 'Создадим заявку и перекинем на наш Discord-сервер. Напиши там администратору — он подтвердит оплату и зачислит баланс.';
+  }
+
+  window.bdTopupGo = async function(){
+    const err = document.getElementById('bd-err');
+    const btn = document.getElementById('bd-go');
+    err.textContent=''; btn.disabled=true; btn.textContent='Создаём…';
+    const amount = parseFloat(document.getElementById('bd-amount').value) || 0;
+    if(amount < 1){ err.textContent='Минимум 1 ₽'; btn.disabled=false; btn.textContent='Пополнить'; return; }
+    try{
+      if(curM==='cryptobot'){
+        const r = await fetch('/api/topup/create', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({amount})
+        });
+        const j = await r.json();
+        if(!j.ok){ err.textContent = j.error || 'Ошибка'; btn.disabled=false; btn.textContent='Пополнить'; return; }
+        window.open(j.url, '_blank');
+        err.style.color='#4CAF50';
+        err.textContent = 'Оплати в новой вкладке — баланс придёт автоматически.';
+      } else {
+        const contact = document.getElementById('bd-contact').value.trim();
+        const note = document.getElementById('bd-note').value.trim();
+        if(!contact){ err.textContent='Укажи контакт, чтобы админ мог подтвердить'; btn.disabled=false; btn.textContent='Пополнить'; return; }
+        const r = await fetch('/api/topup/request', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({method:curM, amount, contact, note})
+        });
+        const j = await r.json();
+        if(!j.ok){ err.textContent = j.error || 'Ошибка'; btn.disabled=false; btn.textContent='Пополнить'; return; }
+        err.style.color='#4CAF50';
+        err.textContent = 'Заявка создана! Перенаправляем…';
+        setTimeout(()=>{
+          if(j.redirect) window.open(j.redirect, '_blank');
+          bdTopupClose();
+          if(window.bdLoadMyRequests) window.bdLoadMyRequests();
+        }, 800);
+      }
+    }catch(e){ err.textContent='Сеть: '+e.message; }
+    btn.disabled=false; btn.textContent='Пополнить';
+  };
+
+  // ===== История заявок пользователя =====
+  // Контейнер: <div id="bd-my-requests"></div> в профиле
+  window.bdLoadMyRequests = async function(){
+    const box = document.getElementById('bd-my-requests');
+    if(!box) return;
+    try{
+      const list = await (await fetch('/api/topup/my_requests')).json();
+      if(!Array.isArray(list) || !list.length){
+        box.innerHTML = '<div style="color:#777;font-size:13px;padding:8px">Заявок пока нет</div>';
+        return;
+      }
+      box.innerHTML = '<div class="bd-req-list">' + list.map(r=>{
+        const ds = new Date((r.created_at||0)*1000).toLocaleString('ru-RU');
+        const lbl = {pending:'Ожидает', approved:'Зачислено', rejected:'Отклонено'}[r.status] || r.status;
+        return `<div class="bd-req">
+          <div class="l"><b>${r.amount} ₽</b> · ${r.method} · ${ds}
+            ${r.admin_note?`<div style="color:#AAA;font-size:11px;margin-top:3px">${r.admin_note}</div>`:''}
+          </div>
+          <span class="s ${r.status}">${lbl}</span>
+        </div>`;
+      }).join('') + '</div>';
+    }catch(e){}
+  };
+
+  // ===== Админка: список заявок =====
+  // Контейнер: <div id="bd-adm-requests"></div> + где-то рядом input#bd-admin-pass
+  window.bdLoadAdminRequests = async function(){
+    const box = document.getElementById('bd-adm-requests');
+    if(!box) return;
+    const pass = (document.getElementById('bd-admin-pass')||{}).value || localStorage.getItem('bdAdminPass') || '';
+    try{
+      const r = await fetch('/api/admin/topup_requests?status=pending', {
+        headers:{'X-Admin-Pass': pass}
+      });
+      if(r.status===403){ box.innerHTML='<div style="color:#F44336;padding:8px">Нужен админ-пароль</div>'; return; }
+      const list = await r.json();
+      if(!Array.isArray(list) || !list.length){
+        box.innerHTML = '<div style="color:#777;padding:8px">Нет новых заявок</div>'; return;
+      }
+      box.innerHTML = list.map(r=>{
+        const ds = new Date((r.created_at||0)*1000).toLocaleString('ru-RU');
+        return `<div class="bd-adm-req" data-id="${r.id}">
+          <div class="hdr"><b>${r.amount} ₽</b><span style="color:#AAA;font-size:12px">${r.method.toUpperCase()} · ${ds}</span></div>
+          <div class="meta">
+            <div>👤 ${r.user_name||'—'} · ${r.email||'без email'}</div>
+            <div>📞 ${r.contact||'<span style="color:#777">контакт не указан</span>'}</div>
+            ${r.note?`<div>📝 ${r.note}</div>`:''}
+          </div>
+          <input class="bd-anote" placeholder="Комментарий (необязательно)">
+          <div class="acts">
+            <button class="ok" onclick="bdAdmDecide('${r.id}','approve',this)">✓ Зачислить</button>
+            <button class="no" onclick="bdAdmDecide('${r.id}','reject',this)">✕ Отклонить</button>
+          </div>
+        </div>`;
+      }).join('');
+    }catch(e){ box.innerHTML='<div style="color:#F44336;padding:8px">Ошибка: '+e.message+'</div>'; }
+  };
+
+  window.bdAdmDecide = async function(rid, action, btn){
+    const card = btn.closest('.bd-adm-req');
+    const note = card.querySelector('.bd-anote').value.trim();
+    const pass = (document.getElementById('bd-admin-pass')||{}).value || localStorage.getItem('bdAdminPass') || '';
+    btn.disabled=true;
+    try{
+      const r = await fetch('/api/admin/topup_requests/'+rid, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Admin-Pass':pass},
+        body: JSON.stringify({action, admin_note: note, adminPass: pass})
+      });
+      const j = await r.json();
+      if(!j.ok){ alert(j.error||'Ошибка'); btn.disabled=false; return; }
+      card.style.opacity='.4';
+      setTimeout(()=>bdLoadAdminRequests(), 400);
+    }catch(e){ alert('Сеть: '+e.message); btn.disabled=false; }
+  };
+})();
+</script>
+
+<!-- =====================================================================
+     КАК ВСТРОИТЬ:
+
+     1) Любая твоя кнопка "Пополнить" → onclick="bdTopupOpen()"
+
+     2) В ПРОФИЛЕ (вкладка «Мой профиль»), где-то под балансом и
+        покупками, добавь блок:
+          <h4 style="margin:18px 0 10px">Мои заявки на пополнение</h4>
+          <div id="bd-my-requests"></div>
+        и при открытии вкладки вызывай: bdLoadMyRequests()
+
+     3) В АДМИНКЕ создай новую вкладку «Заявки», в неё положи:
+          <div id="bd-adm-requests"></div>
+        и при её открытии (после ввода админ-пароля) вызывай:
+          bdLoadAdminRequests()
+        Виджет берёт пароль либо из input#bd-admin-pass, либо из
+        localStorage['bdAdminPass'] — как у тебя уже хранится.
+
+     4) Покупки уже отдаются на GET /api/purchases. Если в профиле
+        список ещё не выводится, добавь блок и вызови его при открытии:
+          const list = await (await fetch('/api/purchases')).json();
+        Для файловых товаров (file_name != null) выводи кнопку:
+          <a href="/api/purchases/${p.id}/download">Скачать ${p.file_name}</a>
+
+     ===================================================================== -->

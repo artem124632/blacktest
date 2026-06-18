@@ -1,0 +1,266 @@
+<!-- ===== BlackDev Auth Widget v2 — вставь перед </body> в templates/index.html ===== -->
+<style>
+  /* Floating auth pill */
+  #bd-auth{position:fixed;top:16px;right:16px;z-index:9999;font-family:'Inter',sans-serif;display:flex;align-items:center}
+  #bd-auth .bd-login-btn{
+    display:inline-flex;align-items:center;gap:8px;line-height:1;
+    background:linear-gradient(135deg,#FF6B00,#FF8C33);color:#fff;border:none;
+    padding:10px 18px;border-radius:12px;font-weight:600;font-size:14px;cursor:pointer;
+    font-family:inherit;
+    box-shadow:0 8px 24px rgba(255,107,0,.4),inset 0 1px 0 rgba(255,255,255,.2);
+    transition:transform .2s ease,box-shadow .2s ease;
+  }
+  #bd-auth .bd-login-btn:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(255,107,0,.55)}
+  #bd-auth .bd-login-btn svg{width:16px;height:16px;flex-shrink:0}
+  #bd-auth .bd-user{
+    display:flex;align-items:center;gap:10px;
+    background:rgba(20,20,20,.85);backdrop-filter:blur(12px);
+    border:1px solid rgba(255,107,0,.3);padding:6px 14px 6px 6px;border-radius:999px;
+    color:#F5F5F5;box-shadow:0 8px 24px rgba(0,0,0,.5);
+  }
+  #bd-auth .bd-user .bd-av{
+    width:32px;height:32px;border-radius:50%;object-fit:cover;
+    background:linear-gradient(135deg,#FF6B00,#FF8C33);
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:14px;
+    border:2px solid rgba(255,107,0,.4);
+  }
+  #bd-auth .bd-user .bd-name{font-size:13px;font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bd-auth .bd-user .bd-out{
+    background:transparent;color:#AAA;border:none;cursor:pointer;font-size:12px;
+    padding:4px 8px;border-radius:6px;transition:all .2s;font-family:inherit;
+  }
+  #bd-auth .bd-user .bd-out:hover{background:rgba(255,107,0,.15);color:#FF6B00}
+
+  /* Modal */
+  #bd-auth-modal{
+    position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.75);backdrop-filter:blur(8px);
+    animation:bdFade .25s ease;
+  }
+  #bd-auth-modal.on{display:flex}
+  @keyframes bdFade{from{opacity:0}to{opacity:1}}
+  @keyframes bdPop{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+  #bd-auth-modal .bd-box{
+    background:linear-gradient(180deg,#161616,#0E0E0E);
+    border:1px solid rgba(255,107,0,.25);border-radius:20px;
+    padding:36px 32px 28px;width:400px;max-width:92vw;color:#F5F5F5;
+    box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.04) inset;
+    position:relative;animation:bdPop .35s cubic-bezier(.2,.9,.3,1.2);
+    font-family:'Inter',sans-serif;
+  }
+  #bd-auth-modal .bd-logo{
+    width:56px;height:56px;border-radius:14px;margin:0 auto 16px;
+    background:linear-gradient(135deg,#FF6B00,#FF8C33);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Russo One',sans-serif;font-size:28px;color:#fff;
+    box-shadow:0 10px 30px rgba(255,107,0,.5);
+  }
+  #bd-auth-modal h3{text-align:center;font-family:'Russo One',sans-serif;font-size:22px;margin-bottom:6px;letter-spacing:.5px}
+  #bd-auth-modal .bd-sub{text-align:center;color:#888;font-size:13px;margin-bottom:20px}
+  #bd-auth-modal .bd-prov{
+    display:flex;align-items:center;justify-content:center;gap:12px;width:100%;
+    padding:13px 16px;border-radius:12px;margin-bottom:10px;
+    text-decoration:none;font-weight:600;font-size:14px;
+    transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+    border:1px solid transparent;box-sizing:border-box;
+  }
+  #bd-auth-modal .bd-prov:hover{transform:translateY(-2px);filter:brightness(1.05)}
+  #bd-auth-modal .bd-prov.google{background:#fff;color:#1f1f1f;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  #bd-auth-modal .bd-prov.discord{background:#5865F2;color:#fff;box-shadow:0 6px 18px rgba(88,101,242,.4)}
+  #bd-auth-modal .bd-divider{
+    display:flex;align-items:center;gap:10px;color:#555;font-size:11px;
+    text-transform:uppercase;letter-spacing:1.5px;margin:18px 0 14px;
+  }
+  #bd-auth-modal .bd-divider::before,
+  #bd-auth-modal .bd-divider::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
+  #bd-auth-modal .bd-close{
+    position:absolute;top:14px;right:14px;background:transparent;border:none;
+    color:#666;cursor:pointer;width:30px;height:30px;border-radius:8px;
+    display:flex;align-items:center;justify-content:center;transition:all .2s;
+  }
+  #bd-auth-modal .bd-close:hover{background:rgba(255,255,255,.05);color:#fff}
+
+  /* Email/password form */
+  #bd-auth-modal .bd-form{display:flex;flex-direction:column;gap:10px}
+  #bd-auth-modal .bd-input{
+    width:100%;padding:12px 14px;border-radius:10px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+    color:#fff;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;
+    transition:border-color .2s,background .2s;
+  }
+  #bd-auth-modal .bd-input:focus{border-color:rgba(255,107,0,.5);background:rgba(255,255,255,.06)}
+  #bd-auth-modal .bd-input::placeholder{color:#666}
+  #bd-auth-modal .bd-submit{
+    width:100%;padding:13px;border-radius:10px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,#FF6B00,#FF8C33);color:#fff;
+    font-weight:600;font-size:14px;font-family:inherit;margin-top:4px;
+    box-shadow:0 6px 18px rgba(255,107,0,.4);transition:transform .15s,box-shadow .2s;
+  }
+  #bd-auth-modal .bd-submit:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(255,107,0,.55)}
+  #bd-auth-modal .bd-submit:disabled{opacity:.6;cursor:wait;transform:none}
+  #bd-auth-modal .bd-err{
+    color:#FF6B6B;font-size:12px;text-align:center;min-height:16px;margin-top:2px;
+  }
+  #bd-auth-modal .bd-switch{
+    text-align:center;font-size:12px;color:#888;margin-top:14px;
+  }
+  #bd-auth-modal .bd-switch a{color:#FF8C33;cursor:pointer;font-weight:600;text-decoration:none}
+  #bd-auth-modal .bd-switch a:hover{color:#FF6B00}
+  #bd-auth-modal .bd-foot{text-align:center;color:#666;font-size:11px;margin-top:14px;line-height:1.6}
+</style>
+
+<div id="bd-auth"></div>
+
+<div id="bd-auth-modal" role="dialog" aria-modal="true">
+  <div class="bd-box">
+    <button class="bd-close" onclick="document.getElementById('bd-auth-modal').classList.remove('on')" aria-label="Закрыть">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="bd-logo">B</div>
+    <h3 id="bd-title">Добро пожаловать</h3>
+    <p class="bd-sub" id="bd-sub">Войди, чтобы оставлять отзывы и пользоваться сайтом</p>
+
+    <a class="bd-prov google" href="/auth/login/google">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.8-2 13.3-5.2l-6.1-5c-2 1.4-4.5 2.2-7.2 2.2-5.3 0-9.7-3.1-11.3-7.5l-6.5 5C9.6 39.7 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4-4.1 5.2l6.1 5c4.3-4 7-9.9 7-16.7 0-1.3-.1-2.3-.4-3.5z"/></svg>
+      Продолжить с Google
+    </a>
+
+    <a class="bd-prov discord" href="/auth/login/discord">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.07.07 0 0 0-.073.035c-.21.38-.444.875-.608 1.265a18.27 18.27 0 0 0-5.487 0 12.6 12.6 0 0 0-.617-1.265.077.077 0 0 0-.073-.035 19.74 19.74 0 0 0-4.885 1.515.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.041-.105 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.927 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.099.246.197.373.291a.077.077 0 0 1-.006.128 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.106c.36.699.772 1.364 1.226 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.028zM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.418 0-1.333.956-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.956 2.418-2.157 2.418zm7.974 0c-1.183 0-2.157-1.085-2.157-2.418 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      Продолжить с Discord
+    </a>
+
+    <div class="bd-divider">или по email</div>
+
+    <form class="bd-form" id="bd-email-form" autocomplete="on">
+      <input class="bd-input" type="text" id="bd-name" name="name" placeholder="Имя (только при регистрации)" autocomplete="name" style="display:none">
+      <input class="bd-input" type="email" id="bd-email" name="email" placeholder="email@example.com" autocomplete="email" required>
+      <input class="bd-input" type="password" id="bd-pass" name="password" placeholder="Пароль (мин. 6 символов)" autocomplete="current-password" required minlength="6">
+      <div class="bd-err" id="bd-err"></div>
+      <button class="bd-submit" type="submit" id="bd-submit">Войти</button>
+    </form>
+
+    <div class="bd-switch">
+      <span id="bd-switch-text">Нет аккаунта?</span>
+      <a id="bd-switch-link">Зарегистрироваться</a>
+    </div>
+
+    <p class="bd-foot">Используя BlackDev, ты соглашаешься<br>с обработкой данных профиля.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const box = document.getElementById('bd-auth');
+  const modal = document.getElementById('bd-auth-modal');
+  const form = document.getElementById('bd-email-form');
+  const nameInp = document.getElementById('bd-name');
+  const emailInp = document.getElementById('bd-email');
+  const passInp = document.getElementById('bd-pass');
+  const errEl = document.getElementById('bd-err');
+  const submitBtn = document.getElementById('bd-submit');
+  const title = document.getElementById('bd-title');
+  const sub = document.getElementById('bd-sub');
+  const switchText = document.getElementById('bd-switch-text');
+  const switchLink = document.getElementById('bd-switch-link');
+
+  let mode = 'login'; // 'login' | 'register'
+
+  function setMode(m){
+    mode = m;
+    errEl.textContent = '';
+    if(m === 'register'){
+      title.textContent = 'Создать аккаунт';
+      sub.textContent = 'Зарегистрируйся за пару секунд';
+      nameInp.style.display = '';
+      passInp.autocomplete = 'new-password';
+      submitBtn.textContent = 'Зарегистрироваться';
+      switchText.textContent = 'Уже есть аккаунт?';
+      switchLink.textContent = 'Войти';
+    } else {
+      title.textContent = 'Добро пожаловать';
+      sub.textContent = 'Войди, чтобы оставлять отзывы и пользоваться сайтом';
+      nameInp.style.display = 'none';
+      passInp.autocomplete = 'current-password';
+      submitBtn.textContent = 'Войти';
+      switchText.textContent = 'Нет аккаунта?';
+      switchLink.textContent = 'Зарегистрироваться';
+    }
+  }
+  switchLink.onclick = () => setMode(mode === 'login' ? 'register' : 'login');
+
+  const open = () => { setMode('login'); modal.classList.add('on'); setTimeout(()=>emailInp.focus(),50); };
+  const close = () => modal.classList.remove('on');
+  modal.addEventListener('click', e => { if(e.target===modal) close(); });
+  document.addEventListener('keydown', e => { if(e.key==='Escape') close(); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.textContent = '';
+    const email = emailInp.value.trim();
+    const password = passInp.value;
+    const name = nameInp.value.trim();
+    if(!email || !password){ errEl.textContent='Заполни все поля'; return; }
+    if(mode==='register' && password.length<6){ errEl.textContent='Пароль минимум 6 символов'; return; }
+
+    submitBtn.disabled = true;
+    const oldText = submitBtn.textContent;
+    submitBtn.textContent = '...';
+    try{
+      const url = mode==='register' ? '/auth/register' : '/auth/login_email';
+      const body = mode==='register' ? {email,password,name} : {email,password};
+      const r = await fetch(url, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        credentials:'same-origin',
+        body: JSON.stringify(body)
+      });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok){
+        errEl.textContent = j.error || 'Ошибка ('+r.status+')';
+      } else {
+        close();
+        form.reset();
+        refresh();
+      }
+    }catch(err){
+      errEl.textContent = 'Сеть недоступна';
+    }finally{
+      submitBtn.disabled = false;
+      submitBtn.textContent = oldText;
+    }
+  });
+
+  async function refresh(){
+    try{
+      const r = await fetch('/auth/me', {credentials:'same-origin'});
+      const j = await r.json();
+      if(j.authenticated && j.user){
+        const u = j.user;
+        const initial = (u.name||u.email||'?')[0].toUpperCase();
+        const av = u.avatar
+          ? `<img class="bd-av" src="${u.avatar}" alt="">`
+          : `<div class="bd-av">${initial}</div>`;
+        box.innerHTML = `<div class="bd-user">${av}<span class="bd-name">${u.name||u.email||'User'}</span><button class="bd-out" id="bd-logout" type="button">Выйти</button></div>`;
+        document.getElementById('bd-logout').onclick = async () => {
+          await fetch('/auth/logout', {method:'POST', credentials:'same-origin'});
+          refresh();
+        };
+        window.BD_USER = u;
+      }else{
+        box.innerHTML = `<button class="bd-login-btn" id="bd-login" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span>Войти</span>
+        </button>`;
+        document.getElementById('bd-login').onclick = open;
+        window.BD_USER = null;
+      }
+      document.dispatchEvent(new CustomEvent('bd:auth', {detail: window.BD_USER}));
+    }catch(e){ console.warn('auth/me failed', e); }
+  }
+  refresh();
+  window.BD_refreshAuth = refresh;
+  window.BD_openLogin = open;
+})();
+</script>
+<!-- ===== /BlackDev Auth Widget v2 ===== -->
